@@ -182,7 +182,6 @@ mod cutter {
     use super::*;
     use gtk::{
         gdk::{EventKey, ModifierType, SELECTION_CLIPBOARD, SELECTION_PRIMARY},
-        gdk_pixbuf::Pixbuf,
         glib::{self, LogLevels, object::IsA},
         prelude::WidgetExt as _,
     };
@@ -193,14 +192,11 @@ mod cutter {
         connection::Connection,
         protocol::{
             shape::{ConnectionExt as _, SK, SO},
-            xproto::{AtomEnum, ClipOrdering, ConnectionExt as _, InputFocus, PropMode, Rectangle},
+            xproto::{ClipOrdering, ConnectionExt as _, InputFocus, Rectangle},
         },
         rust_connection::RustConnection,
-        wrapper::ConnectionExt as _,
     };
 
-    const ICON_48: &[u8] = include_bytes!("../icons/48.png");
-    const ICON_128: &[u8] = include_bytes!("../icons/128.png");
     const FRAME_CLOCK_FREEZE: &str =
         "_gdk_frame_clock_freeze: assertion 'GDK_IS_FRAME_CLOCK (clock)' failed";
 
@@ -243,59 +239,6 @@ mod cutter {
             return Some(Some(ClipboardItem::new_image(&image)));
         }
         Some(None)
-    }
-
-    pub fn set_window_icon(window: &Window) {
-        let Ok(handle) = HasWindowHandle::window_handle(window) else {
-            return;
-        };
-        let x11_window = match handle.as_raw() {
-            RawWindowHandle::Xcb(handle) => handle.window.get(),
-            RawWindowHandle::Xlib(handle) => match u32::try_from(handle.window) {
-                Ok(id) => id,
-                Err(_) => return,
-            },
-            _ => return,
-        };
-        let Ok(data) = net_wm_icon_data() else {
-            return;
-        };
-        let Ok((x, _)) = x11rb::connect(None) else {
-            return;
-        };
-        let Ok(cookie) = x.intern_atom(false, b"_NET_WM_ICON") else {
-            return;
-        };
-        let Ok(atom) = cookie.reply() else {
-            return;
-        };
-        let _ = x.change_property32(
-            PropMode::REPLACE,
-            x11_window,
-            atom.atom,
-            AtomEnum::CARDINAL,
-            &data,
-        );
-        let _ = x.flush();
-    }
-
-    fn net_wm_icon_data() -> anyhow::Result<Vec<u32>> {
-        let mut data = Vec::new();
-        for png in [ICON_48, ICON_128] {
-            let pixbuf = Pixbuf::from_read(png)?.add_alpha(false, 0, 0, 0)?;
-            let (width, height) = (pixbuf.width() as u32, pixbuf.height() as u32);
-            data.push(width);
-            data.push(height);
-            let row = width as usize * 4;
-            let bytes = pixbuf.read_pixel_bytes();
-            for line in bytes.chunks(pixbuf.rowstride() as usize) {
-                for rgba in line[..row].as_chunks::<4>().0 {
-                    let argb = u32::from_be_bytes([rgba[3], rgba[0], rgba[1], rgba[2]]);
-                    data.push(argb);
-                }
-            }
-        }
-        Ok(data)
     }
 
     pub fn build(
@@ -489,19 +432,8 @@ mod cutter {
 
     #[cfg(test)]
     mod tests {
-        use super::{net_wm_icon_data, shortcut_keystroke};
+        use super::shortcut_keystroke;
         use std::prelude::v1::test;
-
-        #[test]
-        fn net_wm_icon_encodes_sizes_as_argb() {
-            let data = net_wm_icon_data().unwrap();
-            assert_eq!((data[0], data[1]), (48, 48));
-            let first_len = 2 + 48 * 48;
-            assert_eq!((data[first_len], data[first_len + 1]), (128, 128));
-            assert_eq!(data.len(), first_len + 2 + 128 * 128);
-            assert_eq!(data[2] >> 24, 0);
-            assert_eq!(data[2 + 48 * 24 + 24] >> 24, 255);
-        }
 
         #[test]
         fn preview_forwards_app_shortcuts_only() {
@@ -778,14 +710,6 @@ mod cutter {
 pub fn gtk_clipboard(primary: bool) -> Option<Option<ClipboardItem>> {
     cutter::own_clipboard(primary)
 }
-
-#[cfg(target_os = "linux")]
-pub fn set_window_icon(window: &Window) {
-    cutter::set_window_icon(window);
-}
-
-#[cfg(not(target_os = "linux"))]
-pub fn set_window_icon(_: &Window) {}
 
 #[cfg(target_os = "linux")]
 pub fn start(cx: &App) -> anyhow::Result<()> {

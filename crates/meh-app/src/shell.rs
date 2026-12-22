@@ -280,6 +280,7 @@ impl Shell {
             window_min_size: Some(size(px(560.), px(420.))),
             app_id: Some("meh".into()),
             window_decorations: Some(WindowDecorations::Server),
+            icon: window_icon(),
             ..Default::default()
         };
         let build = move |window: &mut Window, cx: &mut App| {
@@ -309,7 +310,6 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        crate::web::set_window_icon(window);
         let hub = hub(cx);
         let mut watching = vec![
             cx.observe_in(&hub, window, |shell, _, window, cx| {
@@ -1914,5 +1914,32 @@ impl Shell {
         if self.setup.is_none() {
             self.show_list(Kind::Keys, window, cx);
         }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn window_icon() -> Option<std::sync::Arc<image::RgbaImage>> {
+    const ICON: &[u8] = include_bytes!("../icons/128.png");
+    image::load_from_memory(ICON)
+        .ok()
+        .map(|icon| std::sync::Arc::new(icon.into_rgba8()))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn window_icon() -> Option<std::sync::Arc<image::RgbaImage>> {
+    None
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::window_icon;
+    use std::prelude::v1::test;
+
+    #[test]
+    fn linux_window_icon_loads_rgba() {
+        let icon = window_icon().unwrap();
+        assert_eq!(icon.dimensions(), (128, 128));
+        assert_eq!(icon.get_pixel(0, 0).0[3], 0);
+        assert_eq!(icon.get_pixel(64, 64).0[3], 255);
     }
 }
