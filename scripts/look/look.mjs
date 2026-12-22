@@ -234,7 +234,7 @@ const environment = (display) => ({
   MEH_AGENTS: join(base, 'agents'),
   MEH_NODE: process.execPath,
   MEH_LOOK: names,
-  WEBKIT_DISABLE_COMPOSITING_MODE: '1',
+  WEBKIT_DISABLE_DMABUF_RENDERER: '1',
   ...(display && { DISPLAY: display }),
 });
 

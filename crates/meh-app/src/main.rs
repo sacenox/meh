@@ -346,6 +346,51 @@ fn in_wsl() -> bool {
     kernel.to_lowercase().contains("microsoft")
 }
 
+#[cfg(target_os = "linux")]
+fn has_x11_display(display: Option<&std::ffi::OsStr>) -> bool {
+    display.is_some_and(|value| !value.is_empty())
+}
+
+#[cfg(target_os = "linux")]
+fn gdk_scale_factor(gdk_scale: Option<&str>, gdk_dpi_scale: Option<&str>) -> Option<f32> {
+    let scale = gdk_scale?.trim().parse::<f32>().ok()?;
+    if !scale.is_finite() || scale <= 1.0 {
+        return None;
+    }
+    let dpi = gdk_dpi_scale
+        .and_then(|value| value.trim().parse::<f32>().ok())
+        .filter(|value| value.is_finite() && *value > 0.0)
+        .unwrap_or(1.0);
+    let combined = scale * dpi;
+    (combined.is_finite() && combined > 0.0).then_some(combined)
+}
+
+#[cfg(target_os = "linux")]
+fn configure_linux_environment() {
+    if !has_x11_display(std::env::var_os("DISPLAY").as_deref()) {
+        eprintln!("meh needs an X11 or XWayland display (DISPLAY is not set).");
+        std::process::exit(1);
+    }
+    unsafe {
+        std::env::remove_var("WAYLAND_DISPLAY");
+        std::env::set_var("GDK_BACKEND", "x11");
+        if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+            std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+        }
+        if in_wsl() && std::env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_none() {
+            std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
+        }
+        if std::env::var_os("GPUI_X11_SCALE_FACTOR").is_none()
+            && let Some(scale) = gdk_scale_factor(
+                std::env::var("GDK_SCALE").ok().as_deref(),
+                std::env::var("GDK_DPI_SCALE").ok().as_deref(),
+            )
+        {
+            std::env::set_var("GPUI_X11_SCALE_FACTOR", scale.to_string());
+        }
+    }
+}
+
 fn main() {
     if let Some(answered) = meh_desktop::ssh::answer_ssh() {
         std::process::exit(i32::from(!answered));
@@ -355,13 +400,7 @@ fn main() {
         return;
     }
     #[cfg(target_os = "linux")]
-    unsafe {
-        std::env::remove_var("WAYLAND_DISPLAY");
-        std::env::set_var("GDK_BACKEND", "x11");
-        if in_wsl() && std::env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_none() {
-            std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
-        }
-    }
+    configure_linux_environment();
     #[cfg(windows)]
     fence::folder::tidy();
     #[cfg(windows)]
@@ -389,4 +428,27 @@ fn main() {
         }
     });
     drop(telemetry);
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::{gdk_scale_factor, has_x11_display};
+    use std::{ffi::OsStr, prelude::v1::test};
+
+    #[test]
+    fn x11_display_must_be_set_and_non_empty() {
+        assert!(!has_x11_display(None));
+        assert!(!has_x11_display(Some(OsStr::new(""))));
+        assert!(has_x11_display(Some(OsStr::new(":0"))));
+    }
+
+    #[test]
+    fn gdk_scale_only_overrides_when_above_one() {
+        assert_eq!(gdk_scale_factor(None, None), None);
+        assert_eq!(gdk_scale_factor(Some("1"), None), None);
+        assert_eq!(gdk_scale_factor(Some("0"), None), None);
+        assert_eq!(gdk_scale_factor(Some("2"), None), Some(2.0));
+        assert_eq!(gdk_scale_factor(Some("2"), Some("0.75")), Some(1.5));
+        assert_eq!(gdk_scale_factor(Some("2"), Some("bad")), Some(2.0));
+    }
 }
