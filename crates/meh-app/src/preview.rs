@@ -70,7 +70,7 @@ impl Preview {
                 ),
                 None => builder,
             };
-            let made = Web::make(&making, cx, builder);
+            let made = Web::make(&making, cx, builder, true);
             let _ = shell.update(cx, |shell, cx| match made {
                 Ok(()) => cx.notify(),
                 Err(error) => shell.web_failed(&making, &error.to_string(), cx),

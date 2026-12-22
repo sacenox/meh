@@ -119,7 +119,7 @@ impl Page {
                 } else {
                     builder
                 };
-                match Web::make(&web, cx, builder) {
+                match Web::make(&web, cx, builder, false) {
                     Ok(()) => {
                         let _ = hears.update(cx, |_, cx| cx.notify());
                         hear(&mut posts, &hears, cx).await;

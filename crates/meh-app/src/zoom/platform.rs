@@ -26,6 +26,30 @@ impl Platform for Zooming {
         Ok(Box::new(Zoomed { real, zoom }))
     }
 
+    #[cfg(target_os = "linux")]
+    fn read_from_clipboard(&self) -> Option<ClipboardItem> {
+        match crate::web::gtk_clipboard(false) {
+            Some(item) => item,
+            None => self.real.read_from_clipboard(),
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn read_from_clipboard_async(&self) -> Task<Result<Option<ClipboardItem>, ClipboardReadError>> {
+        match crate::web::gtk_clipboard(false) {
+            Some(item) => Task::ready(Ok(item)),
+            None => self.real.read_from_clipboard_async(),
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn read_from_primary(&self) -> Option<ClipboardItem> {
+        match crate::web::gtk_clipboard(true) {
+            Some(item) => item,
+            None => self.real.read_from_primary(),
+        }
+    }
+
     passed_on! {
         fn platform_info(&self) -> PlatformInfo;
         fn background_executor(&self) -> BackgroundExecutor;
@@ -95,11 +119,11 @@ impl Platform for Zooming {
         fn hide_cursor_until_mouse_moves(&self);
         fn is_cursor_visible(&self) -> bool;
         fn should_auto_hide_scrollbars(&self) -> bool;
+        #[cfg(not(target_os = "linux"))]
         fn read_from_clipboard(&self) -> Option<ClipboardItem>;
         fn write_to_clipboard(&self, item: ClipboardItem);
+        #[cfg(not(target_os = "linux"))]
         fn read_from_clipboard_async(&self) -> Task<Result<Option<ClipboardItem>, ClipboardReadError>>;
-        #[cfg(target_os = "linux")]
-        fn read_from_primary(&self) -> Option<ClipboardItem>;
         #[cfg(target_os = "linux")]
         fn write_to_primary(&self, item: ClipboardItem);
         #[cfg(target_os = "macos")]

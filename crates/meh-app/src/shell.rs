@@ -309,6 +309,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        crate::web::set_window_icon(window);
         let hub = hub(cx);
         let mut watching = vec![
             cx.observe_in(&hub, window, |shell, _, window, cx| {

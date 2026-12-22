@@ -23,7 +23,7 @@ impl Opening {
         };
         let bounds = Bounds::new(point(x, y), size(width, height));
         let has_it = |display: &std::rc::Rc<dyn PlatformDisplay>| {
-            cfg!(windows) && display.bounds().contains(&bounds.center())
+            cfg!(any(windows, target_os = "linux")) && display.bounds().contains(&bounds.center())
         };
         let is_maximized = kept.maximized && kept.placement.is_none();
         Self {
