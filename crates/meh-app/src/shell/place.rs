@@ -100,7 +100,10 @@ impl Shell {
             let aloud = format!("{name} settings");
             let icon = small(logos::device(hub, device));
             let part = part("on", icon, name, aloud);
-            (part.flex_none().max_w(relative(0.35)), At::Device(device))
+            (
+                part.flex_shrink(1.).max_w(relative(0.35)),
+                At::Device(device),
+            )
         });
         let pr = self.pull_requests(thread, cx).map(|pr| {
             let icon = ui::pr(pr.icon, pr.tone, &look).size(px(12.));
@@ -136,6 +139,8 @@ impl Shell {
         let line = div()
             .flex()
             .items_center()
+            .min_w_0()
+            .overflow_hidden()
             .gap(px(12. - 2. * AROUND))
             .mx(px(-AROUND - 1.))
             .text_size(px(12.))
@@ -191,9 +196,10 @@ fn part(id: &'static str, icon: Svg, name: String, aloud: String) -> Stateful<Di
         .flex()
         .items_center()
         .min_w_0()
+        .overflow_hidden()
         .gap(px(5.))
         .px(px(AROUND))
         .rounded(px(5.))
-        .child(icon)
+        .child(icon.flex_none())
         .child(div().min_w_0().truncate().child(name))
 }

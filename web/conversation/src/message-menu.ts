@@ -42,9 +42,10 @@ export class MessageMenu {
   #asked(event: MouseEvent) {
     const at = event.target as Element;
     if (this.el.contains(at)) return event.preventDefault();
-    const message = messageAt(at);
-    if (!message?.said || this.#hadSelection || at.closest(HAS_ITS_OWN_MENU)) return;
+    if (this.#hadSelection || at.closest(HAS_ITS_OWN_MENU)) return;
     event.preventDefault();
+    const message = messageAt(at);
+    if (!message?.said) return;
     getSelection()?.removeAllRanges();
     this.#show(message, event.clientX, event.clientY);
   }

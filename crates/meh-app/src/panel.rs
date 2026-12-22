@@ -50,7 +50,7 @@ use crate::{
     web::Web,
     zoom,
 };
-use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::scroll::{ScrollableElement as _, Scrollbar, ScrollbarMode};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     component::input::{InputEvent, InputState},
@@ -133,6 +133,7 @@ pub struct Side {
     clicked: Option<String>,
     shown_at: Value,
     line: Line,
+    code_scrolls: BTreeMap<String, UniformListScrollHandle>,
     up: Value,
     watched: Vec<Watched>,
     glanced: Vec<Watched>,
@@ -226,6 +227,7 @@ impl Side {
             self.shown_at = self.looking.clone();
             self.scroll = ScrollHandle::new();
             self.line = Line::default();
+            self.code_scrolls.clear();
         }
         self.line.show_in(&view);
         self.view = Some(view);
@@ -245,6 +247,7 @@ impl Side {
         let looking = std::mem::take(&mut self.looking);
         self.clicked = None;
         self.line = Line::default();
+        self.code_scrolls.clear();
         self.up = Value::Null;
         self.watched.clear();
         if let (Some(tool), Some(view)) = (tool, self.view.take())
@@ -1641,13 +1644,27 @@ impl Shell {
                     .into_any_element()
             }
             View::Graph { boxes } => self.render_graph(boxes, &key, window, cx),
-            View::Diff { path, text } => render_diff(path, text, &key, &look),
+            View::Diff { path, text } => {
+                let scroll = self
+                    .side
+                    .code_scrolls
+                    .entry(key.clone())
+                    .or_default()
+                    .clone();
+                render_diff(path, text, &key, &scroll, &look)
+            }
             View::Code { path, text, line } => {
+                let scroll = self
+                    .side
+                    .code_scrolls
+                    .entry(key.clone())
+                    .or_default()
+                    .clone();
                 let line = line.map(|line| {
                     let shown = Some(&self.side.line).filter(|it| it.is_at(path, line));
                     (line, shown.map(|it| (it, &self.side.scroll)))
                 });
-                render_code(path, text, line, &key, &look)
+                render_code(path, text, line, &key, &scroll, &look)
             }
             View::Buttons { buttons } => div()
                 .flex()
@@ -2060,7 +2077,13 @@ fn render_markdown(text: &str, key: &str, cx: &mut Context<Shell>) -> AnyElement
     ui::markdown(id, text.to_owned(), |_| ui::CONTROL, under_code, cx, follow)
 }
 
-fn render_diff(path: &str, text: &str, key: &str, look: &Look) -> AnyElement {
+fn render_diff(
+    path: &str,
+    text: &str,
+    key: &str,
+    scroll: &UniformListScrollHandle,
+    look: &Look,
+) -> AnyElement {
     let mut header = true;
     let lines: Vec<_> = text
         .lines()
@@ -2090,7 +2113,9 @@ fn render_diff(path: &str, text: &str, key: &str, look: &Look) -> AnyElement {
                     .child("Can't show this one. It may be a binary file."),
             )
         })
-        .child(line_list(key, lines))
+        .when(!empty, |lines_| {
+            lines_.child(horizontal_code(scroll, line_list(key, lines)))
+        })
         .into_any_element()
 }
 
@@ -2099,6 +2124,7 @@ fn render_code(
     text: &str,
     line: Option<(u32, Option<(&Line, &ScrollHandle)>)>,
     key: &str,
+    scroll: &UniformListScrollHandle,
     look: &Look,
 ) -> AnyElement {
     let marked = line.map(|(line, _)| line as usize);
@@ -2116,11 +2142,33 @@ fn render_code(
         .collect();
     let shown = line.and_then(|(_, shown)| shown);
     let goes = shown.and_then(|(line, panel)| line.brings_into_view(lines.len(), panel));
-    let list =
-        line_list(key, lines).when_some(shown, |list, (line, _)| list.track_scroll(&line.list));
+    let scroll = shown.map_or(scroll, |(line, _)| &line.list);
     code_box(path, key, look)
-        .child(div().relative().children(goes).child(list))
+        .child(
+            div()
+                .relative()
+                .children(goes)
+                .child(horizontal_code(scroll, line_list(key, lines))),
+        )
         .into_any_element()
+}
+
+fn horizontal_code(scroll: &UniformListScrollHandle, list: UniformList) -> Div {
+    div()
+        .relative()
+        .pb(px(10.))
+        .child(list.track_scroll(scroll))
+        .child(horizontal_bar(scroll))
+}
+
+fn horizontal_bar(scroll: &UniformListScrollHandle) -> impl IntoElement + use<> {
+    Scrollbar::horizontal(scroll)
+        .mode(ScrollbarMode::Always)
+        .styles(|styles| {
+            styles
+                .track(|track| track.width(px(8.)))
+                .thumb(|thumb| thumb.width(px(3.)).inset(px(1.)))
+        })
 }
 
 fn code_box(path: &str, key: &str, look: &Look) -> Stateful<Div> {
@@ -2139,6 +2187,11 @@ fn code_box(path: &str, key: &str, look: &Look) -> Stateful<Div> {
 
 fn line_list(key: &str, lines: Vec<(String, Option<Rgba>, Rgba)>) -> UniformList {
     let count = lines.len();
+    let widest = lines
+        .iter()
+        .enumerate()
+        .max_by_key(|(_, (text, _, _))| text.chars().count())
+        .map(|(at, _)| at);
     let lines = Rc::new(lines);
     let height = px((count as f32 * line::HEIGHT).min(2400.));
     uniform_list(
@@ -2162,6 +2215,7 @@ fn line_list(key: &str, lines: Vec<(String, Option<Rgba>, Rgba)>) -> UniformList
         },
     )
     .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
+    .with_width_from_item(widest)
     .h(height)
     .w_full()
 }
