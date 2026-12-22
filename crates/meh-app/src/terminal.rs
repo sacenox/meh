@@ -586,8 +586,29 @@ impl Render for Terminal {
                         .is_some_and(Selection::is_empty)
                     {
                         terminal.term.selection = None;
+                    } else {
+                        #[cfg(target_os = "linux")]
+                        if let Some(text) = terminal.term.selection_to_string() {
+                            cx.write_to_primary(ClipboardItem::new_string(text));
+                        }
                     }
                     cx.notify();
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Middle,
+                cx.listener(|terminal, _, window, cx| {
+                    #[cfg(target_os = "linux")]
+                    {
+                        terminal.focus.focus(window, cx);
+                        if let Some(text) = cx.read_from_primary().and_then(|item| item.text()) {
+                            let bracketed =
+                                terminal.term.mode().contains(TermMode::BRACKETED_PASTE);
+                            terminal.typed(paste(&text, bracketed), cx);
+                        }
+                    }
+                    #[cfg(not(target_os = "linux"))]
+                    let _ = (terminal, window, cx);
                 }),
             )
             .child(canvas(measure, paint).size_full())

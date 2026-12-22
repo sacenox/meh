@@ -247,13 +247,26 @@ impl Shell {
 pub fn render_field(field: &Entity<InputState>, cx: &App) -> AnyElement {
     let icon = ui::icon("search").size(px(15.));
     let icon = icon.text_color(look(cx).quiet);
-    div()
+    let row = div()
         .flex()
         .items_center()
         .pl(px(5.))
         .child(icon)
-        .child(Input::new(field).appearance(false))
-        .into_any_element()
+        .child(Input::new(field).appearance(false));
+    #[cfg(target_os = "linux")]
+    let row = {
+        let field = field.clone();
+        row.on_mouse_down(MouseButton::Middle, move |_, window, cx| {
+            let Some(text) = cx.read_from_primary().and_then(|item| item.text()) else {
+                return;
+            };
+            field.update(cx, |field, cx| {
+                field.focus(window, cx);
+                field.replace(text, window, cx);
+            });
+        })
+    };
+    row.into_any_element()
 }
 
 fn shortcut(place: Place) -> Option<String> {

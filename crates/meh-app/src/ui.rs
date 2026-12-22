@@ -769,11 +769,33 @@ impl RenderOnce for Field {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let look = look(cx);
         let is_typed_in = self.state.focus_handle(cx).is_focused(window);
-        self.input
+        let input = self
+            .input
             .bg(match self.is_raised || (is_typed_in && look.dark) {
                 true => look.raise_3,
                 false => look.raise_2,
-            })
+            });
+        #[cfg(target_os = "linux")]
+        {
+            let state = self.state;
+            div()
+                .w_full()
+                .on_mouse_down(MouseButton::Middle, move |_, window, cx| {
+                    let Some(text) = cx.read_from_primary().and_then(|item| item.text()) else {
+                        return;
+                    };
+                    state.update(cx, |field, cx| {
+                        field.focus(window, cx);
+                        field.replace(text, window, cx);
+                    });
+                })
+                .child(input)
+                .into_any_element()
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            input.into_any_element()
+        }
     }
 }
 

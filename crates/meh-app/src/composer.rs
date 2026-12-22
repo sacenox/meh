@@ -943,6 +943,31 @@ impl Shell {
                     .mx(bleed - px(21.))
                     .text_size(px(15.))
                     .line_height(px(23.))
+                    .when(cfg!(target_os = "linux"), |area| {
+                        #[cfg(target_os = "linux")]
+                        {
+                            area.on_mouse_down(
+                                MouseButton::Middle,
+                                cx.listener(|shell, _, window, cx| {
+                                    let Some(item) = cx.read_from_primary() else {
+                                        return;
+                                    };
+                                    shell.composer.field.update(cx, |field, cx| {
+                                        field.focus(window, cx);
+                                    });
+                                    if !shell.pasted(&item, window, cx)
+                                        && let Some(text) = item.text()
+                                    {
+                                        shell.composer.field.update(cx, |field, cx| {
+                                            field.replace(text, window, cx);
+                                        });
+                                    }
+                                }),
+                            )
+                        }
+                        #[cfg(not(target_os = "linux"))]
+                        area
+                    })
                     .child(field)
                     .children(names::spot("Message")),
             )
