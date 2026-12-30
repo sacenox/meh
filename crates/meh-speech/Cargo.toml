@@ -17,18 +17,14 @@ required-features = ["microphone"]
 [features]
 default = ["microphone"]
 microphone = ["dep:anyhow", "dep:cpal", "dep:serde_json"]
+portable = ["transcribe-cpp/dynamic-backends"]
 
 [dependencies]
 anyhow = { workspace = true, optional = true }
 cpal = { version = "0.18", default-features = false, optional = true }
 meh-proto.workspace = true
 serde_json = { workspace = true, optional = true }
+transcribe-cpp = { version = "0.6", default-features = false }
 
 [target.'cfg(all(target_vendor = "apple", not(target_abi = "sim")))'.dependencies]
 transcribe-cpp = { version = "0.6", default-features = false, features = ["metal"] }
-
-[target.'cfg(any(target_abi = "sim", target_os = "android"))'.dependencies]
-transcribe-cpp = { version = "0.6", default-features = false }
-
-[target.'cfg(not(any(target_vendor = "apple", target_os = "android")))'.dependencies]
-transcribe-cpp = { version = "0.6", default-features = false, features = ["dynamic-backends"] }

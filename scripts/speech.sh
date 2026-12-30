@@ -11,6 +11,7 @@ mkdir -p "$2"
 to=$(cd "$2" && pwd)
 [ -z "$(ls -A "$to")" ] || fail "$to isn't empty"
 program=meh-speech
+features=''
 case "$triple" in
   *-windows-gnu)
     command -v x86_64-w64-mingw32-g++ > /dev/null || fail "this needs a C++ compiler for Windows. Run: mise setup"
@@ -18,17 +19,23 @@ case "$triple" in
     export TRANSCRIBE_CMAKE_ARGS="-DCMAKE_SHARED_LINKER_FLAGS=\"$runtime\" -DCMAKE_MODULE_LINKER_FLAGS=\"$runtime\""
     export PATH="$PWD/scripts:$PATH"
     program=meh-speech.exe
+    features='--features portable'
     ;;
-  aarch64-*-linux-gnu)
-    export CC=clang CXX=clang++
-    export TRANSCRIBE_CMAKE_ARGS='-DGGML_NATIVE=OFF -DGGML_CPU_ALL_VARIANTS=ON'
+  *-linux-gnu)
+    features='--features portable'
+    case "$triple" in
+      aarch64-*)
+        export CC=clang CXX=clang++
+        export TRANSCRIBE_CMAKE_ARGS='-DGGML_NATIVE=OFF -DGGML_CPU_ALL_VARIANTS=ON'
+        ;;
+    esac
     ;;
   *-apple-darwin)
     . scripts/oldest-macos.sh
     ;;
 esac
 
-said=$(cargo build --locked --release -p meh-speech --target "$triple" --message-format=json-render-diagnostics)
+said=$(cargo build --locked --release -p meh-speech $features --target "$triple" --message-format=json-render-diagnostics)
 engine=$(echo "$said" | sed -n '/"build-script-executed".*transcribe-cpp-sys/s/.*"out_dir":"\([^"]*\)".*/\1/p')
 [ -d "$engine" ] || fail "can't find what transcribe-cpp-sys built"
 target=$(cargo metadata --format-version 1 --locked --no-deps | sed 's/.*"target_directory":"\([^"]*\)".*/\1/')
