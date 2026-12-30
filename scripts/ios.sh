@@ -274,7 +274,7 @@ phone_build() {
 }
 
 look_start() {
-  cargo build --locked --quiet -p mehd -p meh-phone --bin mehd --bin meh-phone-seed
+  cargo build --locked --quiet --workspace --bin mehd --bin meh-phone-seed
   host=${CARGO_TARGET_DIR:-$repo/target}/debug
   node scripts/ios-look.mjs start "$host/mehd" "$host/meh-phone-seed" "$@"
 }

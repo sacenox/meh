@@ -144,14 +144,16 @@ fi
 
 built=${CARGO_TARGET_DIR:-target}/$([ -n "$release" ] && echo release || echo debug)
 program=$built/meh-app
-mehd_too=''
-[ "$command" = run ] || mehd_too='-p mehd'
-cargo build --locked $release -p meh-app $mehd_too
 if [ -n "$release" ]; then
+  mehd_too=''
+  [ "$command" = run ] || mehd_too='-p mehd'
+  cargo build --locked --release -p meh-app $mehd_too
   rm -rf "$built/speech"
   scripts/speech.sh "$(rustc -vV | sed -n 's/^host: //p')" "$built/speech"
 else
-  cargo build --locked -p meh-speech
+  mehd_too=''
+  [ "$command" = run ] || mehd_too='--bin mehd'
+  cargo build --locked --workspace --bin meh-app $mehd_too --bin meh-speech
   scripts/speech-beside.sh "$built"
 fi
 if [ "$command" = build ]; then

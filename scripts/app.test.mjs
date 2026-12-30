@@ -133,7 +133,7 @@ const EVERY = KINDS.map((kind) => `MADE/mehd-${kind}`).join(' ');
 test('opening the app builds only that, and gives nobody a mehd', async () => {
   const linux = await didWith(['run', 'linux']);
   assert.equal(linux.status, 0, linux.said);
-  assert.deepEqual(linux.did, ['cargo build --locked -p meh-app', 'cargo build --locked -p meh-speech']);
+  assert.deepEqual(linux.did, ['cargo build --locked --workspace --bin meh-app --bin meh-speech']);
   assert.match(linux.said, /^opened$/m);
   const windows = await didWith(['run', 'windows']);
   assert.deepEqual(windows.did, ['windows']);
@@ -142,7 +142,7 @@ test('opening the app builds only that, and gives nobody a mehd', async () => {
 
 test('one that devices follow goes to all of them, and the app opens also if it can\'t', async () => {
   const follows = { 'scripts/follow.sh': 'echo 8' };
-  const app = ['cargo build --locked -p meh-app', 'cargo build --locked -p meh-speech'];
+  const app = ['cargo build --locked --workspace --bin meh-app --bin meh-speech'];
   const all = await didWith(['run', 'linux'], follows);
   assert.equal(all.status, 0, all.said);
   assert.deepEqual(all.did, ['give --fleet', 'mehd MADE', 'steps', `set MADE ${EVERY}`, 'give --no-wait MADE', ...app]);
@@ -175,7 +175,7 @@ test('one that devices follow goes to all of them, and the app opens also if it 
 });
 
 test('a change to the gateway is tried with a mehd of its kind only', async () => {
-  const app = ['cargo build --locked -p meh-app', 'cargo build --locked -p meh-speech'];
+  const app = ['cargo build --locked --workspace --bin meh-app --bin meh-speech'];
   const same = await didWith(['run', 'linux', '--mehd']);
   assert.equal(same.status, 0, same.said);
   assert.deepEqual(same.did, ['mehd MADE linux-x64', 'steps', 'give --runs MADE', 'set MADE MADE/mehd-linux-x64', 'give MADE', ...app]);
