@@ -25,13 +25,25 @@ target_of() {
 
 kinds=${*:-linux-x64 linux-arm64 darwin-x64 darwin-arm64}
 installed=$(rustup target list --installed)
-with_xcode='' with_zig=''
+case "$(uname -m)" in
+  x86_64 | amd64) host_chip=x64 ;;
+  aarch64 | arm64) host_chip=arm64 ;;
+  *) host_chip='' ;;
+esac
+with_xcode='' with_zig='' zig_features=''
 for kind in $kinds; do
   target=$(target_of "$kind")
   echo "$installed" | grep -qx "$target" || fail "run this first: rustup target add $target"
   case "$system-$kind" in
     Darwin-darwin-*) with_xcode="$with_xcode --target $target" ;;
-    *) with_zig="$with_zig --target $target" ;;
+    *)
+      with_zig="$with_zig --target $target"
+      case "$kind" in
+        linux-*)
+          [ "${kind#linux-}" = "$host_chip" ] || zig_features='--features meh-extensions/all-arch'
+          ;;
+      esac
+      ;;
   esac
 done
 
@@ -65,7 +77,7 @@ if [ "$system" != Darwin ]; then
 fi
 . scripts/oldest-macos.sh
 [ -z "$with_xcode" ] || cargo build --locked $release -p mehd $with_xcode
-[ -z "$with_zig" ] || cargo zigbuild --locked $release -p mehd $with_zig
+[ -z "$with_zig" ] || cargo zigbuild --locked $release -p mehd $zig_features $with_zig
 
 most=$(sed -n 's/^pub const MOST: u64 = \(.*\);$/\1/p' crates/meh-link/src/build.rs)
 [ -n "$most" ] || fail "crates/meh-link/src/build.rs doesn't say how big mehd may be"

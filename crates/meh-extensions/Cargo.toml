@@ -9,6 +9,10 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+all-arch = ["wasmtime/all-arch"]
+test = []
+
 [dependencies]
 meh-extension-db.workspace = true
 meh-link.workspace = true
@@ -24,9 +28,10 @@ wasmtime = { version = "51", default-features = false, features = ["runtime", "s
 wasmtime = { version = "51", default-features = false, features = ["runtime", "std", "pulley"] }
 
 [build-dependencies]
-wasmtime = { version = "51", default-features = false, features = ["all-arch", "cranelift", "parallel-compilation", "runtime", "std", "pulley"] }
+wasmtime = { version = "51", default-features = false, features = ["cranelift", "parallel-compilation", "std", "pulley"] }
 
 [dev-dependencies]
+meh-extensions = { workspace = true, features = ["test"] }
 wasmtime = { version = "51", default-features = false, features = ["runtime", "std", "pulley"] }
 jsonschema = { version = "0.67", default-features = false }
 meh-bundle.workspace = true

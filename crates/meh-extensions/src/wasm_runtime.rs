@@ -192,14 +192,19 @@ impl WasmSandbox {
 
     #[cfg(all(test, has_the_older_engine))]
     pub fn in_the_interpreter(code: &str, within: Duration) -> Result<Self, String> {
+        #[cfg(target_os = "macos")]
+        let engine = &LOADED;
+        #[cfg(not(target_os = "macos"))]
         static ITS: LazyLock<InstancePre<Inside>> = LazyLock::new(|| {
             loaded(
                 include_bytes!(concat!(env!("OUT_DIR"), "/pulley.cwasm")),
                 "macos",
             )
         });
-        let budget = Budget::only_its_time(ITS.module().engine(), within);
-        Self::within(&ITS, [code], Some(budget), |it, store, [(at, length)]| {
+        #[cfg(not(target_os = "macos"))]
+        let engine = &ITS;
+        let budget = Budget::only_its_time(engine.module().engine(), within);
+        Self::within(engine, [code], Some(budget), |it, store, [(at, length)]| {
             it.get_typed_func(&mut *store, "load")?
                 .call(store, (at, length, 0_u32))
         })

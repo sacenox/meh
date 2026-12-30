@@ -6175,6 +6175,7 @@ dependencies = [
  "jsonschema",
  "meh-bundle",
  "meh-extension-db",
+ "meh-extensions",
  "meh-link",
  "meh-proto",
  "meh-testing",

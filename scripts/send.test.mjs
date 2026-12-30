@@ -127,19 +127,19 @@ test("one with a database step that main doesn't have isn't put in place", async
 });
 
 test("a device gets the kind it needs, whatever this computer is", async () => {
-  for (const [here, kind, target, builder] of [
-    ["Linux", "Linux x86_64", "x86_64-unknown-linux-musl", "zigbuild"],
-    ["Linux", "Linux aarch64", "aarch64-unknown-linux-musl", "zigbuild"],
-    ["Linux", "Darwin x86_64", "x86_64-apple-darwin", "zigbuild"],
-    ["Linux", "Darwin arm64", "aarch64-apple-darwin", "zigbuild"],
-    ["Darwin", "Linux x86_64", "x86_64-unknown-linux-musl", "zigbuild"],
-    ["Darwin", "Linux aarch64", "aarch64-unknown-linux-musl", "zigbuild"],
-    ["Darwin", "Darwin x86_64", "x86_64-apple-darwin", "build"],
-    ["Darwin", "Darwin arm64", "aarch64-apple-darwin", "build"],
+  for (const [here, kind, target, builder, features] of [
+    ["Linux", "Linux x86_64", "x86_64-unknown-linux-musl", "zigbuild", ""],
+    ["Linux", "Linux aarch64", "aarch64-unknown-linux-musl", "zigbuild", " --features meh-extensions/all-arch"],
+    ["Linux", "Darwin x86_64", "x86_64-apple-darwin", "zigbuild", ""],
+    ["Linux", "Darwin arm64", "aarch64-apple-darwin", "zigbuild", ""],
+    ["Darwin", "Linux x86_64", "x86_64-unknown-linux-musl", "zigbuild", ""],
+    ["Darwin", "Linux aarch64", "aarch64-unknown-linux-musl", "zigbuild", " --features meh-extensions/all-arch"],
+    ["Darwin", "Darwin x86_64", "x86_64-apple-darwin", "build", ""],
+    ["Darwin", "Darwin arm64", "aarch64-apple-darwin", "build", ""],
   ]) {
     const { ok, said } = await send(["atlas"], { HERE: here, KIND: kind });
     assert.ok(ok, said);
-    assert.match(said, new RegExp(`^cargo ${builder} --locked --release -p mehd --target ${target}$`, "m"));
+    assert.match(said, new RegExp(`^cargo ${builder} --locked --release -p mehd${features} --target ${target}$`, "m"));
     const isSigned = (await readFile(join(there, ".local/bin/mehd"), "utf8")).endsWith("# signed as tools.meh.mehd\n");
     assert.equal(isSigned, kind.startsWith("Darwin"), kind);
   }

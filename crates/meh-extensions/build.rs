@@ -17,7 +17,13 @@ fn main() {
     let make = |from: &str, name: &str, os: &str| {
         let (mut config, _) = config::config_for(os);
         if os != "macos" {
-            config.target(&target).unwrap();
+            config.target(&target).unwrap_or_else(|error| {
+                panic!(
+                    "can't precompile {from} for {target} on host {}: {error} \
+                     (cross-compiling to another CPU arch requires --features meh-extensions/all-arch)",
+                    env::var("HOST").unwrap_or_default()
+                )
+            });
         }
         let engine = Engine::new(&config).unwrap();
         let ready = engine.precompile_module(&fs::read(from).unwrap()).unwrap();
@@ -25,9 +31,11 @@ fn main() {
     };
     make("engine.wasm", "engine.cwasm", &os);
     println!("cargo:rustc-check-cfg=cfg(has_the_older_engine)");
-    if env::var("PROFILE").unwrap() == "debug" {
+    if env::var_os("CARGO_FEATURE_TEST").is_some() {
         println!("cargo:rustc-cfg=has_the_older_engine");
         make(COMPAT_ENGINE, "older.cwasm", &os);
-        make("engine.wasm", "pulley.cwasm", "macos");
+        if os != "macos" {
+            make("engine.wasm", "pulley.cwasm", "macos");
+        }
     }
 }
