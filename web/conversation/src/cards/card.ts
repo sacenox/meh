@@ -16,6 +16,7 @@ import { diff } from "./diff.ts";
 import type { Frames } from "./iframe-registry.ts";
 import { html } from "./html.ts";
 import { type Kind, isCopied, kindOf } from "./mime.ts";
+import { mermaidCard } from "./mermaid.ts";
 import { model } from "./model.ts";
 import { picture } from "./image.ts";
 import { prose } from "./markdown.ts";
@@ -27,7 +28,7 @@ import type { MermaidContext } from "../mermaid/view.ts";
 const ONLY_ITS_NAME: Component = { draws: () => null };
 
 const COMPONENTS: Record<Kind, Component> = {
-  picture, model, html, app, sound, video, prose, table, chart, diff, data, code,
+  picture, model, html, app, sound, video, prose, mermaid: mermaidCard, table, chart, diff, data, code,
   link: ONLY_ITS_NAME,
   file: ONLY_ITS_NAME,
 };
