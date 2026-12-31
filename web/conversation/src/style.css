@@ -416,7 +416,20 @@ tbody tr:last-child td { border-bottom: 0; }
 .code-acts { flex: none; display: flex; align-items: center; gap: 4px; font-family: var(--sans); }
 .code-wrap { height: 24px; padding: 0 7px; border-radius: 4px; font-size: 12px; line-height: 20px; color: var(--quiet); }
 .code-wrap:hover, .code-wrap[aria-pressed="true"] { background: var(--chip); color: var(--text); }
-.code-head .copy { width: 24px; height: 24px; }
+.code-wrap:disabled { opacity: 0.4; cursor: default; }
+.code-wrap:disabled:hover { background: none; color: var(--quiet); }
+.code-head .copy, .code-head .mermaid-expand { width: 24px; height: 24px; }
+.is-mermaid > .code-head { flex-wrap: wrap; row-gap: 2px; }
+.is-mermaid > .code-head > .code-title { flex: 1 1 auto; min-width: 0; }
+.is-mermaid > .code-head > .code-acts { margin-left: auto; }
+.is-mermaid.in-card { border-radius: 0; }
+.mermaid-tabs { display: inline-flex; align-items: center; gap: 2px; }
+.mermaid-err { flex: none; white-space: nowrap; color: var(--failed); font-family: var(--sans); font-weight: 500; }
+.mermaid-stage { overflow-x: auto; overflow-y: hidden; padding: 14px var(--bleed); display: flex; justify-content: safe center; background: var(--ground); }
+.mermaid-canvas { display: block; flex: none; width: clamp(var(--mermaid-min, 0px), 100%, var(--mermaid-w, 100%)); cursor: zoom-in; border-radius: 4px; }
+.mermaid-img { display: block; width: 100%; height: auto; object-fit: contain; }
+.mermaid-file { padding: 12px var(--bleed); }
+.mermaid-worker { position: fixed; left: 0; top: 0; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none; z-index: -1; }
 .code-scroll { position: relative; min-width: 0; }
 .code-scroll.is-folded { max-height: 296px; overflow-y: hidden; }
 .code-scroll.is-folded::before { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 56px; z-index: 1; pointer-events: none; background: linear-gradient(transparent, var(--ground)); }
@@ -1051,7 +1064,7 @@ body:has(.tray-sheet:not([hidden])) :is(.scroll, .latest, .asking-line, .tray-re
   .kept .code { padding-right: 44px; }
   .code-head { padding: 0 2px 0 var(--bleed); min-height: 44px; }
   .code-wrap { min-width: 44px; height: 44px; padding: 0 10px; text-align: center; }
-  .code-head .copy { width: 44px; height: 44px; }
+  .code-head .copy, .code-head .mermaid-expand { width: 44px; height: 44px; }
   .code-fold { min-height: 44px; }
   .tablebox > .copy { width: 44px; height: 44px; }
   .permission-acts .button { height: 44px; padding-inline: 18px; border-radius: 14px; }

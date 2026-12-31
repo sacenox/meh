@@ -22,6 +22,7 @@ import { prose } from "./markdown.ts";
 import { sound } from "./audio.ts";
 import { table } from "./table.ts";
 import { video } from "./video.ts";
+import type { MermaidContext } from "../mermaid/view.ts";
 
 const ONLY_ITS_NAME: Component = { draws: () => null };
 
@@ -40,10 +41,11 @@ export interface Panel {
 export interface CardContext extends Panel {
   send: Send;
   frames: Frames;
+  mermaid?: MermaidContext;
   keep(node: Element, change: () => void): void;
 }
 
-type Draws = Pick<CardContext, "send" | "frames">;
+type Draws = Pick<CardContext, "send" | "frames" | "mermaid">;
 type App = Extract<Block, { type: "app" }>;
 
 export function drawCard(
@@ -55,7 +57,7 @@ export function drawCard(
   beside?: readonly BesideBlock[],
 ): HTMLElement {
   if (block.type === "app" && !block.card) return appCard(block, ref, context);
-  const { send, frames } = context;
+  const { send, frames, mermaid } = context;
   const name = nameOf(block);
   const about = el("span", { class: "about" }, el("span", { class: "name" }, name), by.length > 0 && el("span", { class: "by" }, ...by));
   const opens: Opens | null = openItself
@@ -76,7 +78,7 @@ export function drawCard(
   const more = hasMore ? el("button", { class: "link", hidden: true, onclick: () => context.keep(card, () => frames.unfold(ref)) }) : undefined;
   const line = hasLine ? el("span", { class: "media-line" }) : undefined;
   const path = shownPathOf(block);
-  const its: Its = { ref, name, ...(path && { path }), ...(beside?.length && { beside }), isWhole: false, most: IN_THREAD, send, frames, line, more, cleared: () => card.replaceWith(clearedCard(block)) };
+  const its: Its = { ref, name, ...(path && { path }), ...(beside?.length && { beside }), isWhole: false, most: IN_THREAD, send, frames, mermaid, line, more, cleared: () => card.replaceWith(clearedCard(block)) };
   const preview = draws(block, its);
   const openButtons = opens ? openActionButtons(opens, name, context.hasPanel) : [];
   const card = el(
@@ -125,14 +127,14 @@ function appCard(block: App, ref: BlockRef, context: CardContext): HTMLElement {
   return card;
 }
 
-export function drawWhole(block: Block, ref: BlockRef, { send, frames, path, beside }: Draws & { path?: string; beside?: readonly BesideBlock[] }): HTMLElement {
+export function drawWhole(block: Block, ref: BlockRef, { send, frames, mermaid, path, beside }: Draws & { path?: string; beside?: readonly BesideBlock[] }): HTMLElement {
   const name = nameOf(block);
   const { draws, whole } = COMPONENTS[kindOf(block)];
   const inPlace = () => el("div", { class: "still" }, clearedCard(block));
   if (isGone(block)) return el("div", { class: "whole", label: name }, inPlace());
   let root: HTMLElement | null = null;
   const cleared = () => root?.replaceChildren(inPlace());
-  const its: Its = { ref, name, ...(path && { path }), ...(beside?.length && { beside }), isWhole: true, most: WHOLE, send, frames, cleared };
+  const its: Its = { ref, name, ...(path && { path }), ...(beside?.length && { beside }), isWhole: true, most: WHOLE, send, frames, mermaid, cleared };
   const source = sourceFromIts(its);
   root = whole
     ? whole(block, its)

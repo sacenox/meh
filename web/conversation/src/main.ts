@@ -39,6 +39,8 @@ import type { Stage } from "./viewer/stage.ts";
 import { Waits } from "./wait-list.ts";
 import { type Mood, agentName, whyNotGoing } from "./formatters.ts";
 import { wear } from "./apply-theme.ts";
+import { MermaidRenderer } from "./mermaid/renderer.ts";
+import type { MermaidContext } from "./mermaid/view.ts";
 
 declare global {
   interface Window {
@@ -104,6 +106,21 @@ let calls = 0;
 const waiting = new Map<number, (reply: AppReply) => void>();
 const addresses = new Map<number, (address: string | null) => void>();
 
+const requestFrame = (of: Parameters<Frames["around"]["frame"]>[0]) => {
+  const id = ++calls;
+  return {
+    address: new Promise<string | null>((resolve) => {
+      addresses.set(id, resolve);
+      send({ call: "frame", id, of });
+    }),
+    leave() {
+      addresses.get(id)?.(null);
+      addresses.delete(id);
+      send({ call: "leaveFrame", id });
+    },
+  };
+};
+
 const frames = new Frames({
   get look() {
     return look;
@@ -111,20 +128,7 @@ const frames = new Frames({
   get host() {
     return host;
   },
-  frame: (of) => {
-    const id = ++calls;
-    return {
-      address: new Promise((resolve) => {
-        addresses.set(id, resolve);
-        send({ call: "frame", id, of });
-      }),
-      leave() {
-        addresses.get(id)?.(null);
-        addresses.delete(id);
-        send({ call: "leaveFrame", id });
-      },
-    };
-  },
+  frame: requestFrame,
   callApp: (block, method, params) =>
     new Promise((resolve) => {
       const id = ++calls;
@@ -133,6 +137,13 @@ const frames = new Frames({
     }),
   openLink: (url) => send({ call: "openLink", url }),
   openWhole,
+});
+
+const mermaidRenderer = new MermaidRenderer({
+  get look() {
+    return look;
+  },
+  frame: requestFrame,
 });
 
 function openWhole({ seq, index }: BlockRef, inTab = false) {
@@ -155,11 +166,21 @@ const panel: Panel = {
   openGallery,
 };
 let wholeStage: Stage | null = null;
+function showAlone(node: HTMLElement) {
+  for (const child of [...document.body.children]) {
+    if (!child.classList.contains("mermaid-worker")) child.remove();
+  }
+  document.body.append(node);
+}
 const menu = new ContextMenu(send, tellClosable, () => host.platform !== "mobile");
 const viewer = new Viewer(send, panel, () => {
   if (!viewer.open) menu.close();
   tellClosable();
 });
+const mermaidContext: MermaidContext = {
+  renderer: mermaidRenderer,
+  openDiagram: (diagram, from) => viewer.lookDiagram(diagram, from),
+};
 setImageAnnotateChangeListener(tellClosable);
 const opened = new Set<string>();
 const pickedWidgets = new Map<string, number>();
@@ -200,6 +221,7 @@ const asking = new Asking(answer, panel, () => bringQuestion(), () => {
 const context: ViewContext = {
   send,
   frames,
+  mermaid: mermaidContext,
   wholeSteps,
   wholeTurns,
   asking,
@@ -897,6 +919,7 @@ const hears: { [K in Tell["tell"]]: (told: Extract<Tell, { tell: K }>) => void }
     for (const resolve of waiting.values()) resolve({ error: "The thread was closed." });
     waiting.clear();
     frames.clear();
+    mermaidRenderer.clear();
     leaveAll();
     wholeStage = null;
     if (id !== thread) {
@@ -976,11 +999,14 @@ const hears: { [K in Tell["tell"]]: (told: Extract<Tell, { tell: K }>) => void }
     setExpired(hasExpired);
     areHere([]);
     frames.clear();
+    mermaidRenderer.resetPending();
     leaveAll();
     cancelActiveImageAnnotator();
     menu.close();
+    if (viewer.open) viewer.close();
+    tellClosable();
     wholeStage = null;
-    document.body.replaceChildren(drawWhole(block, at, { send, frames, path, beside }));
+    showAlone(drawWhole(block, at, { send, frames, mermaid: mermaidContext, path, beside }));
     tellDrawn(began);
   },
   gallery({ thread: id, hasExpired, pictures, at }) {
@@ -990,13 +1016,16 @@ const hears: { [K in Tell["tell"]]: (told: Extract<Tell, { tell: K }>) => void }
     setExpired(hasExpired);
     areHere([]);
     frames.clear();
+    mermaidRenderer.resetPending();
     leaveAll();
     cancelActiveImageAnnotator();
     menu.close();
+    if (viewer.open) viewer.close();
+    tellClosable();
     const items = pictures.map(asPicture);
     const { el: node, stage } = drawWholeGallery(items, at, send);
     wholeStage = stage;
-    document.body.replaceChildren(node);
+    showAlone(node);
     tellDrawn(began);
   },
   viewPictures({ pictures, at }) {
@@ -1146,6 +1175,16 @@ const hears: { [K in Tell["tell"]]: (told: Extract<Tell, { tell: K }>) => void }
   look({ look: next }) {
     setLook(next);
     frames.changed();
+    mermaidRenderer.changed();
+    const openDiagram = viewer.activeDiagram;
+    if (openDiagram) {
+      const { source, surface } = openDiagram;
+      void mermaidRenderer.render(source, surface).then((result) => {
+        if ("svg" in result && viewer.activeDiagram?.source === source) {
+          viewer.updateDiagram(result.svg, result.width, result.height);
+        }
+      });
+    }
   },
   names({ names: next }) {
     names = next;
